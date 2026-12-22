@@ -210,10 +210,24 @@ function clearCategorySelection() {
   document.querySelectorAll('.category-card').forEach(card => card.classList.remove('active'));
 }
 
+function getUniqueProductId(product) {
+  if (!product) return '';
+  return product._id ? String(product._id) : String(product.id || '');
+}
+
+function findActiveProduct(productId) {
+  const key = String(productId || '');
+  return (
+    PRODUCTS.find(p => p._id && String(p._id) === key && (!p.status || p.status === 'active')) ||
+    PRODUCTS.find(p => p.id === key && (!p.status || p.status === 'active'))
+  );
+}
+
 // Reusable Product Card HTML Generator
 function renderProductCardHtml(product) {
+  const uid = getUniqueProductId(product);
   return `
-    <div class="product-card" onclick="openProductModal('${product.id}')">
+    <div class="product-card" onclick="openProductModal('${uid}')">
       <div class="product-image-box">
         <img src="${product.images[0]}" alt="${product.name}" class="product-image" loading="lazy" />
         ${product.isNewArrival ? '<span class="product-badge">New</span>' : ''}
@@ -221,7 +235,7 @@ function renderProductCardHtml(product) {
       <div class="product-info">
         <h4 class="product-title">${product.name}</h4>
         <span class="product-price">₹${product.price.toLocaleString('en-IN')}</span>
-        <button class="add-to-cart-btn" onclick="event.stopPropagation(); quickAddToCart('${product.id}')">
+        <button class="add-to-cart-btn" onclick="event.stopPropagation(); quickAddToCart('${uid}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
           + Add to Cart
         </button>
@@ -293,7 +307,7 @@ function filterByCategory(category) {
 
 // Product Detail Modal
 function openProductModal(productId) {
-  selectedProduct = PRODUCTS.find(p => (p.id === productId || (p._id && String(p._id) === String(productId))) && (!p.status || p.status === 'active'));
+  selectedProduct = findActiveProduct(productId);
   if (!selectedProduct) return;
 
   selectedSize = 'M';
@@ -425,7 +439,7 @@ function closeProductModal() {
 
 // Cart Drawer Functionality
 function quickAddToCart(productId) {
-  const product = PRODUCTS.find(p => (p.id === productId || (p._id && String(p._id) === String(productId))) && (!p.status || p.status === 'active'));
+  const product = findActiveProduct(productId);
   if (!product) return;
 
   addToCart(product, 'M', 1);
@@ -445,7 +459,8 @@ function addToCartFromModal(buyNow = false) {
 
 function addToCart(product, size, qty) {
   const unitPrice = calculateProductPrice(product, size);
-  const existingIdx = cart.findIndex(item => item.product.id === product.id && item.size === size);
+  const targetUid = getUniqueProductId(product);
+  const existingIdx = cart.findIndex(item => getUniqueProductId(item.product) === targetUid && item.size === size);
   if (existingIdx > -1) {
     cart[existingIdx].qty += qty;
     cart[existingIdx].unitPrice = unitPrice;
@@ -913,7 +928,7 @@ async function handlePlaceOrder(e) {
         },
         customerNote: customerNote,
         items: cart.map(i => ({
-          productId: i.product.id,
+          productId: getUniqueProductId(i.product),
           productName: i.product.name,
           productImage: (i.product.images && i.product.images[0]) || '',
           size: i.size,
@@ -1012,7 +1027,7 @@ async function handlePlaceOrder(e) {
             razorpayOrderId: response.razorpay_order_id,
             estimatedDelivery: '3–5 business days',
             items: cartSnapshot.map(i => ({
-              productId: i.product.id,
+              productId: getUniqueProductId(i.product),
               productName: i.product.name,
               image: (i.product.images && i.product.images[0]) || '',
               size: i.size,
@@ -1643,7 +1658,7 @@ function initSearch() {
       );
 
       resultsContainer.innerHTML = matches.map(p => `
-        <div style="display:flex; align-items:center; gap:1rem; padding:0.75rem 0; border-bottom:1px solid var(--border-light); cursor:pointer;" onclick="openProductModal('${p.id}'); document.getElementById('searchModal').classList.remove('active');">
+        <div style="display:flex; align-items:center; gap:1rem; padding:0.75rem 0; border-bottom:1px solid var(--border-light); cursor:pointer;" onclick="openProductModal('${getUniqueProductId(p)}'); document.getElementById('searchModal').classList.remove('active');">
           <img src="${p.images[0]}" style="width:50px; height:65px; object-fit:contain; object-position:center; background-color:var(--bg-card);" />
           <div>
             <h5 style="font-size:0.9rem;">${p.name}</h5>
