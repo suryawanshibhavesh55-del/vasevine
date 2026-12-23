@@ -157,6 +157,7 @@ async function handleCreateOrder(req, res) {
     }
 
     let subtotal = 0;
+    let allItemsAreOffer = true;
     const orderSnapshotItems = [];
 
     for (const item of items) {
@@ -199,6 +200,10 @@ async function handleCreateOrder(req, res) {
         });
       }
 
+      if (!productDoc.isOffer) {
+        allItemsAreOffer = false;
+      }
+
       const selectedSize = item.size || item.selectedSize || 'M';
       const finalUnitPrice = calculateProductPrice(productDoc, selectedSize);
       const qty = Math.max(1, parseInt(item.quantity || item.qty || 1, 10));
@@ -212,6 +217,7 @@ async function handleCreateOrder(req, res) {
         quantity: qty,
         unitPrice: finalUnitPrice,
         basePrice: basePrice,
+        isOffer: Boolean(productDoc.isOffer),
         productImage: (productDoc.images && productDoc.images[0]) || item.productImage || '',
         category: productDoc.category || null
       });
@@ -225,7 +231,8 @@ async function handleCreateOrder(req, res) {
     }
 
     // 5. Calculate final payable total including server-validated delivery
-    const deliveryCharge = Number(deliveryValidation.deliveryCharge);
+    // Free delivery (₹0) if all ordered items are Offer products; otherwise normal PIN-based delivery charge
+    const deliveryCharge = allItemsAreOffer ? 0 : Number(deliveryValidation.deliveryCharge);
     const finalTotal = subtotal + deliveryCharge;
     const amountInPaise = Math.round(finalTotal * 100);
 

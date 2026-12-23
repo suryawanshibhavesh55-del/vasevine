@@ -598,6 +598,14 @@ img {
   margin-left: 6px;
 }
 
+.offer-free-delivery {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #047857;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .product-info {
   display: flex;
   flex-direction: column;

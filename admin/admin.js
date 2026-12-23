@@ -320,7 +320,7 @@ function openOrderModal(orderId) {
         <span>Subtotal:</span><span>\u20B9${(order.subtotal || 0).toLocaleString('en-IN')}</span>
       </div>
       <div style="display:flex; justify-content:space-between; margin-bottom:0.35rem;">
-        <span>Delivery Charge:</span><span>\u20B9${(order.deliveryCharge || 0).toLocaleString('en-IN')}</span>
+        <span>Delivery Charge:</span><span>${order.deliveryCharge === 0 ? '<strong style="color:#047857;">FREE</strong>' : '\u20B9' + (order.deliveryCharge || 0).toLocaleString('en-IN')}</span>
       </div>
       <div style="display:flex; justify-content:space-between; font-weight:700; font-size:1.05rem; border-top:1px solid var(--border); padding-top:0.5rem; margin-top:0.5rem;">
         <span>Total Paid:</span><span>\u20B9${(order.total || 0).toLocaleString('en-IN')}</span>

@@ -240,6 +240,9 @@ function renderProductCardHtml(product) {
   const priceHtml = hasOfferPrice
     ? `<span class="product-price">₹${product.price.toLocaleString('en-IN')} <span class="product-original-price">₹${Number(product.originalPrice).toLocaleString('en-IN')}</span></span>`
     : `<span class="product-price">₹${product.price.toLocaleString('en-IN')}</span>`;
+  const freeDeliveryHtml = product.isOffer
+    ? '<span class="offer-free-delivery">Free Delivery</span>'
+    : '';
   return `
     <div class="product-card" onclick="openProductModal('${uid}')">
       <div class="product-image-box">
@@ -249,6 +252,7 @@ function renderProductCardHtml(product) {
       <div class="product-info">
         <h4 class="product-title">${product.name}</h4>
         ${priceHtml}
+        ${freeDeliveryHtml}
         <button class="add-to-cart-btn" onclick="event.stopPropagation(); quickAddToCart('${uid}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
           + Add to Cart
@@ -378,6 +382,7 @@ function openProductModal(productId) {
           ${showOfferOrig ? `<span id="detailOriginalPrice" class="product-original-price" style="font-size:1rem;">₹${Number(selectedProduct.originalPrice).toLocaleString('en-IN')}</span>` : ''}
           ${selectedProduct.isOffer ? '<span class="offer-inline-tag">Offer</span>' : ''}
         </div>
+        ${selectedProduct.isOffer ? '<div class="offer-free-delivery" style="margin-top:-0.5rem; margin-bottom:0.75rem;">✓ Free Delivery on this Offer</div>' : ''}
         <div id="sizeSurchargeNotice" style="display:none; font-size:0.8rem; color:var(--text-muted); margin-top:-0.5rem; margin-bottom:1rem;"></div>
         <p class="detail-desc">${selectedProduct.description}</p>
         
@@ -694,6 +699,7 @@ function openCheckoutModal() {
 
   currentDeliveryInfo = null;
   const subtotal = cart.reduce((sum, i) => sum + getCartItemUnitPrice(i) * i.qty, 0);
+  const freeOfferDelivery = cart.length > 0 && cart.every(i => Boolean(i.product && i.product.isOffer));
 
   container.innerHTML = `
     <button class="modal-close-btn" onclick="closeCheckoutModal()">&times;</button>
@@ -718,8 +724,8 @@ function openCheckoutModal() {
             <span id="checkoutSubtotal">₹${subtotal.toLocaleString('en-IN')}</span>
           </div>
           <div class="summary-row">
-            <span id="checkoutDeliveryLabel">Delivery</span>
-            <span id="checkoutDeliveryAmount" style="color:var(--text-muted); font-size:0.85rem;">Enter PIN code</span>
+            <span id="checkoutDeliveryLabel">${freeOfferDelivery ? 'Delivery (Offer)' : 'Delivery'}</span>
+            <span id="checkoutDeliveryAmount" style="color:${freeOfferDelivery ? '#047857' : 'var(--text-muted)'}; font-size:0.85rem; font-weight:${freeOfferDelivery ? '600' : '400'};">${freeOfferDelivery ? 'FREE' : 'Enter PIN code'}</span>
           </div>
           <div class="summary-row" style="border-top:1px solid var(--border-light); margin-top:0.5rem; padding-top:0.5rem; font-size:1.15rem;">
             <strong>Total</strong>
@@ -795,6 +801,7 @@ async function handlePincodeInput(inputEl) {
   const cityInput = document.getElementById('checkoutCity');
   const stateInput = document.getElementById('checkoutState');
   const subtotal = cart.reduce((sum, i) => sum + getCartItemUnitPrice(i) * i.qty, 0);
+  const freeOfferDelivery = cart.length > 0 && cart.every(i => Boolean(i.product && i.product.isOffer));
 
   if (pincodeDebounceTimer) {
     clearTimeout(pincodeDebounceTimer);
@@ -807,10 +814,10 @@ async function handlePincodeInput(inputEl) {
       feedbackEl.className = 'pincode-feedback';
       feedbackEl.textContent = pin.length > 0 ? 'Enter complete 6-digit PIN code' : '';
     }
-    if (deliveryLabelEl) deliveryLabelEl.textContent = 'Delivery';
+    if (deliveryLabelEl) deliveryLabelEl.textContent = freeOfferDelivery ? 'Delivery (Offer)' : 'Delivery';
     if (deliveryAmountEl) {
-      deliveryAmountEl.textContent = 'Enter PIN code';
-      deliveryAmountEl.style.color = 'var(--text-muted)';
+      deliveryAmountEl.textContent = freeOfferDelivery ? 'FREE' : 'Enter PIN code';
+      deliveryAmountEl.style.color = freeOfferDelivery ? '#047857' : 'var(--text-muted)';
     }
     if (totalAmountEl) {
       totalAmountEl.textContent = `₹${subtotal.toLocaleString('en-IN')}`;
@@ -831,7 +838,8 @@ async function handlePincodeInput(inputEl) {
     if (inputEl.value.trim() !== pin) return;
 
     if (result.isValid) {
-      currentDeliveryInfo = result;
+      const effectiveDelivery = freeOfferDelivery ? 0 : result.deliveryCharge;
+      currentDeliveryInfo = { ...result, deliveryCharge: effectiveDelivery };
 
       // Auto-fill city and state
       if (cityInput && !cityInput.value) cityInput.value = result.city;
@@ -841,19 +849,19 @@ async function handlePincodeInput(inputEl) {
         feedbackEl.className = 'pincode-feedback success';
         feedbackEl.innerHTML = `
           <div>✓ Delivery available to <strong>${result.city}, ${result.state}</strong></div>
-          <div style="font-weight:600; color:var(--text-main); margin-top:2px;">Delivery: ₹${result.deliveryCharge}</div>
+          <div style="font-weight:600; color:${freeOfferDelivery ? '#047857' : 'var(--text-main)'}; margin-top:2px;">Delivery: ${freeOfferDelivery ? 'FREE' : '₹' + effectiveDelivery}</div>
         `;
       }
 
       if (deliveryLabelEl) {
-        deliveryLabelEl.textContent = result.isDelhi ? 'Delivery (Delhi)' : 'Delivery (Standard)';
+        deliveryLabelEl.textContent = freeOfferDelivery ? 'Delivery (Offer)' : (result.isDelhi ? 'Delivery (Delhi)' : 'Delivery (Standard)');
       }
       if (deliveryAmountEl) {
-        deliveryAmountEl.textContent = `₹${result.deliveryCharge.toLocaleString('en-IN')}`;
-        deliveryAmountEl.style.color = 'var(--text-main)';
+        deliveryAmountEl.textContent = freeOfferDelivery ? 'FREE' : `₹${effectiveDelivery.toLocaleString('en-IN')}`;
+        deliveryAmountEl.style.color = freeOfferDelivery ? '#047857' : 'var(--text-main)';
       }
       if (totalAmountEl) {
-        const finalTotal = subtotal + result.deliveryCharge;
+        const finalTotal = subtotal + effectiveDelivery;
         totalAmountEl.textContent = `₹${finalTotal.toLocaleString('en-IN')}`;
       }
     } else {
@@ -862,10 +870,10 @@ async function handlePincodeInput(inputEl) {
         feedbackEl.className = 'pincode-feedback error';
         feedbackEl.textContent = result.error || 'Please enter a valid 6-digit Indian PIN code.';
       }
-      if (deliveryLabelEl) deliveryLabelEl.textContent = 'Delivery';
+      if (deliveryLabelEl) deliveryLabelEl.textContent = freeOfferDelivery ? 'Delivery (Offer)' : 'Delivery';
       if (deliveryAmountEl) {
-        deliveryAmountEl.textContent = 'Enter PIN code';
-        deliveryAmountEl.style.color = 'var(--text-muted)';
+        deliveryAmountEl.textContent = freeOfferDelivery ? 'FREE' : 'Enter PIN code';
+        deliveryAmountEl.style.color = freeOfferDelivery ? '#047857' : 'var(--text-muted)';
       }
       if (totalAmountEl) {
         totalAmountEl.textContent = `₹${subtotal.toLocaleString('en-IN')}`;
@@ -1116,7 +1124,7 @@ async function handlePlaceOrder(e) {
                   </div>
                   <div style="display:flex; justify-content:space-between; margin-bottom:0.4rem;">
                     <span style="color:var(--text-muted);">Delivery Charge:</span>
-                    <strong>₹${orderData.deliveryCharge.toLocaleString('en-IN')}</strong>
+                    <strong>${orderData.deliveryCharge === 0 ? '<span style="color:#15803D;">FREE</span>' : '₹' + orderData.deliveryCharge.toLocaleString('en-IN')}</strong>
                   </div>
                   <div style="display:flex; justify-content:space-between; border-top:1px solid var(--border-light); padding-top:0.5rem; margin-top:0.5rem; font-size:1.05rem;">
                     <strong>Total Paid:</strong>
