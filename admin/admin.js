@@ -423,10 +423,14 @@ async function fetchAdminProducts() {
           </td>
           <td>
             <strong>${escapeHtml(p.name)}</strong>
+            ${p.isOffer ? '<span style="display:inline-block; margin-left:6px; padding:2px 6px; font-size:0.65rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; background:#991B1B; color:#fff; border-radius:2px;">OFFER</span>' : ''}
             <div style="font-size:0.75rem; color:var(--text-muted);">ID: ${escapeHtml(p.id || '')}</div>
           </td>
           <td>${formatCategory(p.category)}</td>
-          <td><strong>\u20B9${(p.price || 0).toLocaleString('en-IN')}</strong></td>
+          <td>
+            <strong>\u20B9${(p.price || 0).toLocaleString('en-IN')}</strong>
+            ${p.isOffer && p.originalPrice && Number(p.originalPrice) > Number(p.price) ? `<div style="font-size:0.75rem; color:var(--text-muted); text-decoration:line-through;">\u20B9${Number(p.originalPrice).toLocaleString('en-IN')}</div>` : ''}
+          </td>
           <td>${p.stock || 0}</td>
           <td><span class="status-pill status-${p.status || 'active'}">${p.status || 'active'}</span></td>
           <td>
@@ -540,6 +544,7 @@ function openEditProductModal(productId) {
   document.getElementById('prodFabric').value = p.fabric || '';
   document.getElementById('prodDescription').value = p.description || '';
   document.getElementById('prodStatus').value = p.status || 'active';
+  document.getElementById('prodIsOffer').checked = Boolean(p.isOffer);
   document.getElementById('prodBestseller').checked = Boolean(p.isBestseller);
   document.getElementById('prodNewArrival').checked = Boolean(p.isNewArrival);
 
@@ -613,16 +618,18 @@ async function handleSaveProduct(e) {
   const editId = document.getElementById('editProductId').value;
   const isEditing = Boolean(editId);
 
+  const origPriceRaw = document.getElementById('prodOriginalPrice').value;
   const payload = {
     name: document.getElementById('prodName').value.trim(),
     category: document.getElementById('prodCategory').value || null,
     price: Number(document.getElementById('prodPrice').value),
-    originalPrice: Number(document.getElementById('prodOriginalPrice').value) || undefined,
+    originalPrice: origPriceRaw ? Number(origPriceRaw) : null,
     stock: Number(document.getElementById('prodStock').value),
     fabric: document.getElementById('prodFabric').value.trim(),
     description: document.getElementById('prodDescription').value.trim(),
     images: uploadedImages.length > 0 ? uploadedImages : ['assets/products/client_prod_001.jpg'],
     status: document.getElementById('prodStatus').value,
+    isOffer: document.getElementById('prodIsOffer').checked,
     isBestseller: document.getElementById('prodBestseller').checked,
     isNewArrival: document.getElementById('prodNewArrival').checked
   };

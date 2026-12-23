@@ -572,6 +572,32 @@ img {
   font-weight: 600;
 }
 
+.product-badge.offer-badge {
+  background-color: #991B1B;
+  color: #FFFFFF;
+}
+
+.offer-inline-tag {
+  display: inline-block;
+  background-color: #991B1B;
+  color: #FFFFFF;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  font-weight: 600;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.product-original-price {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  text-decoration: line-through;
+  margin-left: 6px;
+}
+
 .product-info {
   display: flex;
   flex-direction: column;

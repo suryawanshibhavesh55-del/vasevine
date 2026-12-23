@@ -109,8 +109,15 @@ async function loadLiveProducts() {
         if (activeProducts.length > 0) {
           PRODUCTS.length = 0;
           activeProducts.forEach(p => PRODUCTS.push(p));
-          // Strictly sort newly added products to the top without mixing
+          // Strictly sort offer products to the very top, then newly added products
           PRODUCTS.sort((a, b) => {
+            const aIsOffer = Boolean(a.isOffer);
+            const bIsOffer = Boolean(b.isOffer);
+            if (aIsOffer && !bIsOffer) return -1;
+            if (!aIsOffer && bIsOffer) return 1;
+            if (aIsOffer && bIsOffer) {
+              return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+            }
             const aIsNew = (a.id >= 'v-cp-094' && a.id <= 'v-cp-147') || !a.category;
             const bIsNew = (b.id >= 'v-cp-094' && b.id <= 'v-cp-147') || !b.category;
             if (aIsNew && !bIsNew) return -1;
@@ -226,15 +233,22 @@ function findActiveProduct(productId) {
 // Reusable Product Card HTML Generator
 function renderProductCardHtml(product) {
   const uid = getUniqueProductId(product);
+  const hasOfferPrice = Boolean(product.isOffer && product.originalPrice && Number(product.originalPrice) > Number(product.price));
+  const badgeHtml = product.isOffer
+    ? '<span class="product-badge offer-badge">Offer</span>'
+    : (product.isNewArrival ? '<span class="product-badge">New</span>' : '');
+  const priceHtml = hasOfferPrice
+    ? `<span class="product-price">₹${product.price.toLocaleString('en-IN')} <span class="product-original-price">₹${Number(product.originalPrice).toLocaleString('en-IN')}</span></span>`
+    : `<span class="product-price">₹${product.price.toLocaleString('en-IN')}</span>`;
   return `
     <div class="product-card" onclick="openProductModal('${uid}')">
       <div class="product-image-box">
         <img src="${product.images[0]}" alt="${product.name}" class="product-image" loading="lazy" />
-        ${product.isNewArrival ? '<span class="product-badge">New</span>' : ''}
+        ${badgeHtml}
       </div>
       <div class="product-info">
         <h4 class="product-title">${product.name}</h4>
-        <span class="product-price">₹${product.price.toLocaleString('en-IN')}</span>
+        ${priceHtml}
         <button class="add-to-cart-btn" onclick="event.stopPropagation(); quickAddToCart('${uid}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
           + Add to Cart
@@ -272,8 +286,15 @@ function renderShopGrid(catFilter = activeCategory) {
   if (activeCategory && activeCategory !== 'All Collections') {
     filtered = PRODUCTS.filter(p => p.category === activeCategory);
   } else {
-    // Strictly keep newly added products at the top of All Collections without mixing
+    // Strictly keep offer products at the very top, then newly added products
     filtered = [...PRODUCTS].sort((a, b) => {
+      const aIsOffer = Boolean(a.isOffer);
+      const bIsOffer = Boolean(b.isOffer);
+      if (aIsOffer && !bIsOffer) return -1;
+      if (!aIsOffer && bIsOffer) return 1;
+      if (aIsOffer && bIsOffer) {
+        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      }
       const aIsNew = (a.id >= 'v-cp-094' && a.id <= 'v-cp-147') || !a.category;
       const bIsNew = (b.id >= 'v-cp-094' && b.id <= 'v-cp-147') || !b.category;
       if (aIsNew && !bIsNew) return -1;
@@ -331,6 +352,7 @@ function openProductModal(productId) {
   });
 
   const initialPrice = calculateProductPrice(selectedProduct, selectedSize);
+  const showOfferOrig = Boolean(selectedProduct.isOffer && selectedProduct.originalPrice && Number(selectedProduct.originalPrice) > Number(selectedProduct.price));
 
   container.innerHTML = `
     <button class="modal-close-btn" onclick="closeProductModal()">&times;</button>
@@ -353,6 +375,8 @@ function openProductModal(productId) {
         <h2 class="detail-title">${selectedProduct.name}</h2>
         <div class="detail-price-row">
           <span class="detail-price">₹${initialPrice.toLocaleString('en-IN')}</span>
+          ${showOfferOrig ? `<span id="detailOriginalPrice" class="product-original-price" style="font-size:1rem;">₹${Number(selectedProduct.originalPrice).toLocaleString('en-IN')}</span>` : ''}
+          ${selectedProduct.isOffer ? '<span class="offer-inline-tag">Offer</span>' : ''}
         </div>
         <div id="sizeSurchargeNotice" style="display:none; font-size:0.8rem; color:var(--text-muted); margin-top:-0.5rem; margin-bottom:1rem;"></div>
         <p class="detail-desc">${selectedProduct.description}</p>
@@ -407,14 +431,19 @@ function selectSize(btn, size) {
 function updateModalPriceDisplay() {
   if (!selectedProduct) return;
   const priceEl = document.querySelector('.detail-price');
+  const surcharge = isSizeAbove2XL(selectedSize) ? getCollectionSurcharge(selectedProduct.category) : 0;
   if (priceEl) {
     const finalPrice = calculateProductPrice(selectedProduct, selectedSize);
     priceEl.textContent = `₹${finalPrice.toLocaleString('en-IN')}`;
   }
 
+  const origEl = document.getElementById('detailOriginalPrice');
+  if (origEl && selectedProduct.originalPrice) {
+    origEl.textContent = `₹${(Number(selectedProduct.originalPrice) + surcharge).toLocaleString('en-IN')}`;
+  }
+
   const noticeEl = document.getElementById('sizeSurchargeNotice');
   if (noticeEl) {
-    const surcharge = isSizeAbove2XL(selectedSize) ? getCollectionSurcharge(selectedProduct.category) : 0;
     if (surcharge > 0) {
       noticeEl.textContent = `${selectedSize} price includes ₹${surcharge.toLocaleString('en-IN')} size surcharge`;
       noticeEl.style.display = 'block';

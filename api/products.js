@@ -88,19 +88,26 @@ module.exports = async (req, res) => {
         category: VALID_CATEGORIES.includes(p.category) ? p.category : null
       }));
 
-      // Ensure newly added products (v-cp-094..147 / uncategorized) are strictly on top without mixing with earlier products
-      if (!category || category === 'All Collections' || category === 'All') {
-        products.sort((a, b) => {
+      // Ensure offer products appear strictly at the top, followed by newly added products (v-cp-094..147 / uncategorized)
+      products.sort((a, b) => {
+        const aIsOffer = Boolean(a.isOffer);
+        const bIsOffer = Boolean(b.isOffer);
+        if (aIsOffer && !bIsOffer) return -1;
+        if (!aIsOffer && bIsOffer) return 1;
+        if (aIsOffer && bIsOffer) {
+          return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+        }
+        if (!category || category === 'All Collections' || category === 'All') {
           const aIsNew = (a.id >= 'v-cp-094' && a.id <= 'v-cp-147') || !a.category;
           const bIsNew = (b.id >= 'v-cp-094' && b.id <= 'v-cp-147') || !b.category;
           if (aIsNew && !bIsNew) return -1;
           if (!aIsNew && bIsNew) return 1;
           if (aIsNew && bIsNew) return a.id.localeCompare(b.id);
-          const aTime = new Date(a.createdAt || 0).getTime();
-          const bTime = new Date(b.createdAt || 0).getTime();
-          return bTime - aTime;
-        });
-      }
+        }
+        const aTime = new Date(a.createdAt || 0).getTime();
+        const bTime = new Date(b.createdAt || 0).getTime();
+        return bTime - aTime;
+      });
     } catch (dbErr) {
       console.warn('MongoDB connection fallback:', dbErr.message);
       // Fallback to static catalog if DB connection not ready yet

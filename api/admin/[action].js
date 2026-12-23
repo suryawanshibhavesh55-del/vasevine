@@ -368,6 +368,7 @@ async function handleProducts(req, res) {
         stock,
         images,
         status,
+        isOffer,
         isBestseller,
         isNewArrival
       } = req.body || {};
@@ -381,14 +382,14 @@ async function handleProducts(req, res) {
         return res.status(400).json({ success: false, error: 'Category is required (Draped Saree, Gown, Lehenga, Dress, or Cordset)' });
       }
 
-      const randomId = 'v-cp-' + Math.floor(100 + Math.random() * 900);
+      const randomId = 'v-cp-' + Date.now().toString().slice(-6);
       const now = new Date();
 
       const newProduct = {
         id: randomId,
         name: String(name).trim(),
         price: Number(price),
-        originalPrice: Number(originalPrice) || Math.round(Number(price) * 1.25),
+        originalPrice: Number(originalPrice) || null,
         description: description || 'A refined VASEVINE statement silhouette crafted with structured detailing.',
         fabric: fabric || 'Luxury Silk & Organza Blend',
         category: validCategory,
@@ -396,6 +397,7 @@ async function handleProducts(req, res) {
         stock: Number(stock) || 15,
         images: Array.isArray(images) && images.length > 0 ? images : ['assets/products/client_prod_001.jpg'],
         status: status || 'active',
+        isOffer: Boolean(isOffer),
         isBestseller: Boolean(isBestseller),
         isNewArrival: Boolean(isNewArrival),
         createdAt: now,
@@ -429,7 +431,10 @@ async function handleProducts(req, res) {
       delete updateData.id;
 
       if (updateData.price !== undefined) updateData.price = Number(updateData.price);
-      if (updateData.originalPrice !== undefined) updateData.originalPrice = Number(updateData.originalPrice);
+      if (updateData.originalPrice !== undefined) {
+        updateData.originalPrice = updateData.originalPrice ? Number(updateData.originalPrice) : null;
+      }
+      if (updateData.isOffer !== undefined) updateData.isOffer = Boolean(updateData.isOffer);
       if (updateData.stock !== undefined) updateData.stock = Number(updateData.stock);
       if (updateData.category !== undefined) {
         updateData.category = VALID_CATEGORIES.includes(updateData.category) ? updateData.category : null;
